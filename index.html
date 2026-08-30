@@ -2,48 +2,53 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>親密度10で変化するふわふわアプリ</title>
     <style>
         body {
             margin: 0;
             height: 100vh;
+            height: 100dvh; /* スマホのアドレスバー分を考慮した高さ */
             background: #f0f4f8;
             font-family: sans-serif;
             overflow: hidden;
             user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation; /* ダブルタップズームなどを防止 */
         }
 
         #counter {
             position: fixed;
-            top: 20px;
-            left: 20px;
-            font-size: 1.5rem;
+            top: 15px;
+            left: 15px;
+            font-size: 1.1rem;
             color: #333;
             font-weight: bold;
-            background: rgba(255, 255, 255, 0.8);
-            padding: 10px 20px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 8px 14px;
             border-radius: 10px;
             z-index: 10;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
         }
 
         .floating-image {
             position: absolute;
-            width: 120px;
+            width: 100px; /* スマホ画面に合わせて少しコンパクトに調整 */
             height: auto;
             cursor: pointer;
             transition: transform 0.1s ease, filter 0.3s ease;
             will-change: transform;
+            -webkit-tap-highlight-color: transparent; /* タップ時のハイライトを消す */
         }
 
         .floating-image:active {
-            transform: scale(0.85);
+            transform: scale(0.8);
         }
 
         /* 親密度MAX時の特別なエフェクト（金色っぽい光） */
         .max-intimacy {
             filter: drop-shadow(0 0 15px rgba(255, 215, 0, 0.7));
-            width: 140px;
+            width: 120px;
         }
 
         /* 通常タップ時の赤靄エフェクト */
@@ -55,13 +60,13 @@
         #restart-btn {
             display: none;
             position: fixed;
-            top: 80px;
-            left: 20px;
-            font-size: 1.2rem;
+            top: 70px;
+            left: 15px;
+            font-size: 1rem;
             font-weight: bold;
             color: #fff;
             background: #4CAF50;
-            padding: 10px 20px;
+            padding: 8px 16px;
             border: none;
             border-radius: 10px;
             cursor: pointer;
@@ -70,8 +75,9 @@
             transition: background 0.2s ease;
         }
 
-        #restart-btn:hover {
+        #restart-btn:active {
             background: #45a049;
+            transform: scale(0.95);
         }
     </style>
 </head>
@@ -97,8 +103,8 @@
         let maxX = window.innerWidth - img.width;
         let maxY = window.innerHeight - img.height;
 
-        let posX = Math.random() * maxX;
-        let posY = Math.random() * maxY;
+        let posX = Math.random() * Math.max(0, maxX);
+        let posY = Math.random() * Math.max(0, maxY);
         let speedX = 2.0;
         let speedY = 1.5;
 
@@ -110,14 +116,14 @@
         let cycleTimer = null; // 5秒ごとの移動用タイマー
         let isGameOver = false;
 
-        // 画面上の表示を更新するヘルパー関数（親密度と残り時間を表示）
+        // 画面上の表示を更新するヘルパー関数
         function updateDisplay() {
             counterDisplay.textContent = `親密度: ${count} | 残り時間: ${timeLeft}秒`;
         }
 
         window.addEventListener('resize', () => {
-             maxX = window.innerWidth - img.width;
-             maxY = window.innerHeight - img.height;
+             maxX = window.innerWidth - img.clientWidth;
+             maxY = window.innerHeight - img.clientHeight;
         });
 
         function animate() {
@@ -147,17 +153,17 @@
             clearTimeout(cycleTimer);
             clearInterval(gameTimer);
 
-            // 親密度に応じて表示する画像とエフェクトを切り替え（10以上はHappy、0〜9はHit）
+            // 親密度に応じて表示する画像とエフェクトを切り替え
             if (count >= 10) {
                 img.src = maxIntimacyImageSrc;
                 img.classList.remove('hit-intimacy');
                 img.classList.add('max-intimacy');
-                img.style.width = '140px';
+                img.style.width = '120px';
             } else {
                 img.src = hitImageSrc;
                 img.classList.remove('max-intimacy');
                 img.classList.add('hit-intimacy');
-                img.style.width = '120px';
+                img.style.width = '100px';
             }
 
             // 画面の中央座標を計算して移動
@@ -180,11 +186,11 @@
             // 1. Normal画像を表示し、移動を再開、エフェクトをリセット
             img.src = normalImageSrc;
             img.classList.remove('hit-intimacy', 'max-intimacy');
-            img.style.width = '120px';
+            img.style.width = '100px';
 
             // 任意の（ランダムな）場所へワープ
-            maxX = window.innerWidth - img.width;
-            maxY = window.innerHeight - img.height;
+            maxX = window.innerWidth - img.clientWidth;
+            maxY = window.innerHeight - img.clientHeight;
             posX = Math.random() * Math.max(0, maxX);
             posY = Math.random() * Math.max(0, maxY);
             img.style.left = posX + 'px';
@@ -213,8 +219,9 @@
             }, 1000);
         }
 
-        // 画像タップ時の処理
-        img.addEventListener('click', (e) => {
+        // 画像タップ時の共通処理
+        function handleImageTap(e) {
+            e.preventDefault(); // スマホ特有のダブルタップ拡大などを防ぐ
             if (isPaused || isGameOver) return; 
 
             // タップされたので現在の5秒移動タイマーを一時停止・キャンセル
@@ -222,7 +229,7 @@
 
             isPaused = true; 
             count++;
-            updateDisplay(); // タップ時の親密度更新を反映
+            updateDisplay();
 
             // タップされた瞬間の位置（その場に留める）を保持
             posX = parseFloat(img.style.left);
@@ -230,13 +237,10 @@
 
             // 親密度がMAX（10以上）になった場合の処理
             if (count >= MAX_INTIMACY) {
-                // 1. 特別な画像に切り替える
                 img.src = maxIntimacyImageSrc;
-                // 2. 赤靄クラスを消して金色のスタイルを追加
                 img.classList.remove('hit-intimacy');
                 img.classList.add('max-intimacy');
 
-                // タップ位置で2秒停止したあと、次のNormalサイクルでランダムな場所へワープする
                 setTimeout(() => {
                     if (!isGameOver) {
                         startNormalCycle();
@@ -245,44 +249,46 @@
             
             // 親密度が通常の場合の処理
             } else {
-                // 1. 通常のタップ時画像に切り替える
                 img.src = hitImageSrc;
-                // 2. 金色スタイルを消して赤靄クラスを追加
                 img.classList.remove('max-intimacy');
                 img.classList.add('hit-intimacy');
-                img.style.width = '120px';
+                img.style.width = '100px';
 
-                // タップ位置で2秒停止したあと、次のNormalサイクルでランダムな場所へワープする
                 setTimeout(() => {
                     if (!isGameOver) {
                         startNormalCycle();
                     }
                 }, 2000);
             }
-        });
+        }
+
+        // スマホのタッチとPCのクリック両方に対応
+        img.addEventListener('click', handleImageTap);
+        img.addEventListener('touchstart', handleImageTap, { passive: false });
 
         // リスタートボタンが押されたときの処理
         restartBtn.addEventListener('click', () => {
-            // 変数を初期化
             count = 0;
             timeLeft = 30;
             isGameOver = false;
             
-            // ボタンを隠す
             restartBtn.style.display = 'none';
 
             updateDisplay();
 
-            // 最初のサイクルとタイマーを再開
             startNormalCycle();
             startGameTimer();
         });
 
+        // 初期位置の設定
+        maxX = window.innerWidth - 100;
+        maxY = window.innerHeight - 100;
+        posX = Math.random() * Math.max(0, maxX);
+        posY = Math.random() * Math.max(0, maxY);
         img.style.left = posX + 'px';
         img.style.top = posY + 'px';
+        
         animate();
-
-        // 初回スタート
         startNormalCycle();
         startGameTimer();
     </script>
