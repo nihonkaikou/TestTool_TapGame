@@ -179,7 +179,7 @@
             restartBtn.style.display = 'block';
         }
 
-        // ノーマル状態（5秒間表示し、任意の場所へワープする処理）を管理する関数
+        // ノーマル状態（1秒間表示し、任意の場所へワープする処理）を管理する関数
         function startNormalCycle() {
             if (isGameOver) return;
 
@@ -198,11 +198,11 @@
 
             isPaused = false; // 動かす
 
-            // 5秒間隔で次の場所へワープ（30秒経過していなければ）
+            // 1秒間隔で次の場所へワープ（30秒経過していなければ）
             cycleTimer = setTimeout(() => {
                 if (isPaused || isGameOver) return;
                 startNormalCycle();
-            }, 5000);
+            }, 1000);
         }
 
         // ゲーム全体のカウントダウンを開始
