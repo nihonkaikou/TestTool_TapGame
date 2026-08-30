@@ -46,15 +46,39 @@
             width: 140px;
         }
 
-        /* 【新しく追加】通常タップ時の赤靄エフェクト */
+        /* 通常タップ時の赤靄エフェクト */
         .hit-intimacy {
             filter: drop-shadow(0 0 20px rgba(255, 0, 0, 0.8));
+        }
+
+        /* リスタートボタンのスタイル */
+        #restart-btn {
+            display: none;
+            position: fixed;
+            top: 80px;
+            left: 20px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #fff;
+            background: #4CAF50;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            z-index: 10;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: background 0.2s ease;
+        }
+
+        #restart-btn:hover {
+            background: #45a049;
         }
     </style>
 </head>
 <body>
 
-    <div id="counter">親密度: 0</div>
+    <div id="counter">親密度: 0 | 残り時間: 30秒</div>
+    <button id="restart-btn">もう一度遊ぶ</button>
 
     <img id="target-img" class="floating-image" src="./image/bun_Normal.png" alt="ふわふわ画像">
 
@@ -62,6 +86,7 @@
         let count = 0;
         const MAX_INTIMACY = 10; // 親密度MAXの基準値
         const counterDisplay = document.getElementById('counter');
+        const restartBtn = document.getElementById('restart-btn');
         const img = document.getElementById('target-img');
 
         // 画像のパスを設定
@@ -79,13 +104,24 @@
 
         let isPaused = false; 
 
+        // タイマー制御用の変数
+        let timeLeft = 30;
+        let gameTimer = null; // 1秒ごとのカウントダウン
+        let cycleTimer = null; // 5秒ごとの移動用タイマー
+        let isGameOver = false;
+
+        // 画面上の表示を更新するヘルパー関数（親密度と残り時間を表示）
+        function updateDisplay() {
+            counterDisplay.textContent = `親密度: ${count} | 残り時間: ${timeLeft}秒`;
+        }
+
         window.addEventListener('resize', () => {
              maxX = window.innerWidth - img.width;
              maxY = window.innerHeight - img.height;
         });
 
         function animate() {
-            if (!isPaused) {
+            if (!isPaused && !isGameOver) {
                 posX += speedX;
                 posY += speedY;
 
@@ -104,13 +140,93 @@
             requestAnimationFrame(animate);
         }
 
+        // 30秒経過時の終了処理（中央に画像を配置）
+        function finishGame() {
+            isGameOver = true;
+            isPaused = true; 
+            clearTimeout(cycleTimer);
+            clearInterval(gameTimer);
+
+            // 親密度に応じて表示する画像とエフェクトを切り替え（10以上はHappy、0〜9はHit）
+            if (count >= 10) {
+                img.src = maxIntimacyImageSrc;
+                img.classList.remove('hit-intimacy');
+                img.classList.add('max-intimacy');
+                img.style.width = '140px';
+            } else {
+                img.src = hitImageSrc;
+                img.classList.remove('max-intimacy');
+                img.classList.add('hit-intimacy');
+                img.style.width = '120px';
+            }
+
+            // 画面の中央座標を計算して移動
+            const centerX = (window.innerWidth - img.clientWidth) / 2;
+            const centerY = (window.innerHeight - img.clientHeight) / 2;
+            img.style.left = centerX + 'px';
+            img.style.top = centerY + 'px';
+
+            // 終了時のテキスト表示
+            counterDisplay.textContent = `親密度: ${count} | 終了！ (30秒経過)`;
+            
+            // リスタートボタンを表示
+            restartBtn.style.display = 'block';
+        }
+
+        // ノーマル状態（5秒間表示し、任意の場所へワープする処理）を管理する関数
+        function startNormalCycle() {
+            if (isGameOver) return;
+
+            // 1. Normal画像を表示し、移動を再開、エフェクトをリセット
+            img.src = normalImageSrc;
+            img.classList.remove('hit-intimacy', 'max-intimacy');
+            img.style.width = '120px';
+
+            // 任意の（ランダムな）場所へワープ
+            maxX = window.innerWidth - img.width;
+            maxY = window.innerHeight - img.height;
+            posX = Math.random() * Math.max(0, maxX);
+            posY = Math.random() * Math.max(0, maxY);
+            img.style.left = posX + 'px';
+            img.style.top = posY + 'px';
+
+            isPaused = false; // 動かす
+
+            // 5秒間隔で次の場所へワープ（30秒経過していなければ）
+            cycleTimer = setTimeout(() => {
+                if (isPaused || isGameOver) return;
+                startNormalCycle();
+            }, 5000);
+        }
+
+        // ゲーム全体のカウントダウンを開始
+        function startGameTimer() {
+            gameTimer = setInterval(() => {
+                if (isGameOver) return;
+                
+                timeLeft--;
+                updateDisplay();
+
+                if (timeLeft <= 0) {
+                    finishGame();
+                }
+            }, 1000);
+        }
+
         // 画像タップ時の処理
-        img.addEventListener('click', () => {
-            if (isPaused) return; 
+        img.addEventListener('click', (e) => {
+            if (isPaused || isGameOver) return; 
+
+            // タップされたので現在の5秒移動タイマーを一時停止・キャンセル
+            clearTimeout(cycleTimer);
 
             isPaused = true; 
             count++;
-            counterDisplay.textContent = `親密度: ${count}`;
+            updateDisplay(); // タップ時の親密度更新を反映
+
+            // タップされた瞬間の位置（その場に留める）を保持
+            posX = parseFloat(img.style.left);
+            posY = parseFloat(img.style.top);
 
             // 親密度がMAX（10以上）になった場合の処理
             if (count >= MAX_INTIMACY) {
@@ -120,17 +236,11 @@
                 img.classList.remove('hit-intimacy');
                 img.classList.add('max-intimacy');
 
-                // 2秒停止した後の処理
+                // タップ位置で2秒停止したあと、次のNormalサイクルでランダムな場所へワープする
                 setTimeout(() => {
-                    img.src = normalImageSrc;
-                    img.classList.remove('max-intimacy');
-                    img.style.width = '120px';
-
-                    posX = Math.random() * maxX;
-                    posY = Math.random() * maxY;
-                    img.style.left = posX + 'px';
-                    img.style.top = posY + 'px';
-                    isPaused = false;
+                    if (!isGameOver) {
+                        startNormalCycle();
+                    }
                 }, 2000);
             
             // 親密度が通常の場合の処理
@@ -142,24 +252,39 @@
                 img.classList.add('hit-intimacy');
                 img.style.width = '120px';
 
-                // 2秒停止した後の処理
+                // タップ位置で2秒停止したあと、次のNormalサイクルでランダムな場所へワープする
                 setTimeout(() => {
-                    // 元の画像に戻し、赤靄も消してワープ
-                    img.src = normalImageSrc;
-                    img.classList.remove('hit-intimacy');
-                    
-                    posX = Math.random() * maxX;
-                    posY = Math.random() * maxY;
-                    img.style.left = posX + 'px';
-                    img.style.top = posY + 'px';
-                    isPaused = false;
+                    if (!isGameOver) {
+                        startNormalCycle();
+                    }
                 }, 2000);
             }
+        });
+
+        // リスタートボタンが押されたときの処理
+        restartBtn.addEventListener('click', () => {
+            // 変数を初期化
+            count = 0;
+            timeLeft = 30;
+            isGameOver = false;
+            
+            // ボタンを隠す
+            restartBtn.style.display = 'none';
+
+            updateDisplay();
+
+            // 最初のサイクルとタイマーを再開
+            startNormalCycle();
+            startGameTimer();
         });
 
         img.style.left = posX + 'px';
         img.style.top = posY + 'px';
         animate();
+
+        // 初回スタート
+        startNormalCycle();
+        startGameTimer();
     </script>
 
 </body>
